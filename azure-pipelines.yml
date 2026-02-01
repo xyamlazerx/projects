@@ -1,50 +1,46 @@
 trigger:
-  branches:
-    include:
-      - main   # או השם של הסניף הראשי שלך
+- main  # או master לפי הסניף שלך ב-GitHub
 
 variables:
   imageName: flask-app
-  dockerHubUser: xyamlazerx    # החלף לשם המשתמש שלך ב-DockerHub
+  dockerHubUser: xyamlazerx
   helmChartPath: helm-charts/flask-app
-  helmVersion: 3.12.0         # אפשר לשנות לגרסה הרצויה
+  helmChartVersion: 0.1.0
 
 stages:
 - stage: BuildAndPush
-  displayName: Build Docker Image & Helm Chart
+  displayName: "Build Docker & Helm"
   jobs:
   - job: BuildAndPush
-    displayName: Build and Push
+    displayName: "Build Docker Image + Package Helm Chart"
     pool:
       vmImage: ubuntu-latest
     steps:
+    - checkout: self
 
-    # Checkout the code
-    - task: Checkout@1
-
-    # Set up Docker
+    # Build and push Docker image
     - task: Docker@2
-      displayName: Build and Push Docker Image
+      displayName: "Build and Push Docker Image"
       inputs:
-        containerRegistry: DockerHub
+        containerRegistry: DockerHub           # שם ה-Service Connection המדויק
         repository: $(dockerHubUser)/$(imageName)
         command: buildAndPush
         Dockerfile: app/Dockerfile
         tags: latest
 
-    # Install Helm CLI
+    # Install Helm
     - task: HelmInstaller@1
-      displayName: Install Helm
+      displayName: "Install Helm 3"
       inputs:
-        helmVersionToInstall: $(helmVersion)
+        helmVersionToInstall: '3.12.0'
 
-    # Package Helm Chart
+    # Lint Helm chart and package
     - script: |
         helm lint $(helmChartPath)
-        helm package $(helmChartPath)
-      displayName: Package Helm Chart
+        helm package $(helmChartPath) --version $(helmChartVersion)
+      displayName: "Lint and Package Helm Chart"
 
-    # Push Helm Chart to DockerHub OCI registry
+    # Push Helm chart to DockerHub OCI registry
     - script: |
-        helm push $(imageName)-0.1.0.tgz oci://registry-1.docker.io/$(dockerHubUser)
-      displayName: Push Helm Chart to DockerHub
+        helm push $(imageName)-$(helmChartVersion).tgz oci://registry-1.docker.io/$(dockerHubUser)
+      displayName: "Push Helm Chart to DockerHub"
